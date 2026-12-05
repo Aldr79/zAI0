@@ -1,14 +1,33 @@
 package com.example.game.ui
 
-import androidx.compose.animation.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsRole
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
 import com.example.game.domain.Cell
 import com.example.game.domain.Cell.EMPTY
@@ -16,6 +35,7 @@ import com.example.game.domain.Cell.O
 import com.example.game.domain.Cell.X
 import com.example.game.domain.Player
 import com.example.game.domain.RoundStatus
+import com.example.game.domain.isWon
 import com.example.game.presentation.TicTacToeIntent
 import com.example.game.presentation.TicTacToeUiState
 
@@ -31,10 +51,14 @@ fun TicTacToeScreen(
         animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
     )
 
+    // Цвета и плотность вычисляются в composable-контексте (не внутри Canvas-лямбд).
+    val gridColor = MaterialTheme.colorScheme.outlineVariant
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(16.dp),
+            .padding(16.dp)
+            .testTag("tictactoe_screen"),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -70,10 +94,11 @@ fun TicTacToeScreen(
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .align(Alignment.CenterHorizontally)
+                .testTag("board")
         ) {
             // Сетка (нижний слой).
             Canvas(modifier = Modifier.fillMaxSize()) {
-                drawGrid()
+                drawGrid(gridColor)
             }
 
             // Клетки — интерактивный слой с testTag.
@@ -83,6 +108,7 @@ fun TicTacToeScreen(
                         repeat(3) { col ->
                             val index = row * 3 + col
                             TicTacToeCell(
+                                modifier = Modifier.weight(1f),
                                 index = index,
                                 cell = uiState.board[index],
                                 isWinningCell = uiState.winningLine?.contains(index) == true,
@@ -119,6 +145,7 @@ fun TicTacToeScreen(
  */
 @Composable
 private fun TicTacToeCell(
+    modifier: Modifier = Modifier,
     index: Int,
     cell: Cell,
     isWinningCell: Boolean,
@@ -133,6 +160,14 @@ private fun TicTacToeCell(
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)
     )
 
+    // Цвет и толщина линии вычисляются в composable-контексте.
+    val cellColor = when (cell) {
+        X -> MaterialTheme.colorScheme.primary
+        O -> MaterialTheme.colorScheme.tertiary
+        EMPTY -> null
+    }
+    val strokeWidth = with(LocalDensity.current) { 6.dp.toPx() }
+
     val description = when (cell) {
         EMPTY -> "пусто"
         X -> "X"
@@ -140,14 +175,13 @@ private fun TicTacToeCell(
     }
 
     Box(
-        modifier = Modifier
-            .weight(1f)
+        modifier = modifier
             .aspectRatio(1f)
             .testTag("cell_$index")
             .clickable(onClick = onClick, enabled = true)
             .contentDescription("Клетка ${index + 1}, $description")
             .semantics {
-                role = androidx.compose.ui.semantics.SemanticsRole.Button
+                role = SemanticsRole.Button
             }
     ) {
         Canvas(
@@ -159,27 +193,21 @@ private fun TicTacToeCell(
                     scaleY = scale
                 }
         ) {
-            if (cell == EMPTY) return@Canvas
+            if (cell == EMPTY || cellColor == null) return@Canvas
 
             val center = size.center
             val radius = min(size.width, size.height) * 0.34f
-            val strokeWidth = with(LocalDensity.current) { 6.dp.toPx() }
-            val color = when (cell) {
-                X -> MaterialTheme.colorScheme.primary
-                O -> MaterialTheme.colorScheme.tertiary
-                EMPTY -> return@Canvas
-            }
 
             if (cell == X) {
                 drawLine(
-                    color = color,
+                    color = cellColor,
                     start = Offset(center.x - radius, center.y - radius),
                     end = Offset(center.x + radius, center.y + radius),
                     strokeWidth = strokeWidth,
                     cap = StrokeCap.Round
                 )
                 drawLine(
-                    color = color,
+                    color = cellColor,
                     start = Offset(center.x - radius, center.y + radius),
                     end = Offset(center.x + radius, center.y - radius),
                     strokeWidth = strokeWidth,
@@ -187,11 +215,11 @@ private fun TicTacToeCell(
                 )
             } else {
                 drawCircle(
-                    color = color,
+                    color = cellColor,
                     center = center,
                     radius = radius,
                     strokeWidth = strokeWidth,
-                    style = Paint.Style.Stroke
+                    style = Stroke(width = strokeWidth)
                 )
             }
         }
@@ -201,11 +229,10 @@ private fun TicTacToeCell(
 /**
  * Сетка поля 3×3.
  */
-private fun DrawScope.drawGrid() {
+private fun DrawScope.drawGrid(color: Color) {
     val cellWidth = size.width / 3f
     val cellHeight = size.height / 3f
-    val strokeWidth = with(LocalDensity.current) { 2.dp.toPx() }
-    val color = MaterialTheme.colorScheme.outlineVariant
+    val strokeWidth = 2.dp.toPx() // DrawScope сам является Density
 
     // Вертикальные линии.
     drawLine(
@@ -250,7 +277,7 @@ private fun WinLine(
     progress: Float,
     modifier: Modifier = Modifier
 ) {
-    val color = when (winner) {
+    val winColor = when (winner) {
         Player.X -> MaterialTheme.colorScheme.primary
         Player.O -> MaterialTheme.colorScheme.tertiary
     }
@@ -276,10 +303,10 @@ private fun WinLine(
         // Клиппинг по прямоугольнику поля — линия не выходит за границы.
         clipRect()
 
-        val strokeWidth = with(LocalDensity.current) { 7.dp.toPx() }
+        val strokeWidth = 7.dp.toPx() // DrawScope сам является Density
 
         drawLine(
-            color = color,
+            color = winColor,
             start = start,
             end = currentEnd,
             strokeWidth = strokeWidth,

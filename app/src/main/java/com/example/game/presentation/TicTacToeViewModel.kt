@@ -22,14 +22,9 @@ class TicTacToeViewModel(
     init {
         val saved = savedStateHandle[STATE_KEY] ?: GameState()
         _uiState.value = TicTacToeUiState.fromGameState(saved)
-        // Записываем обратно, чтобы ключ существовал в SavedStateHandle (process death-safe).
         savedStateHandle[STATE_KEY] = saved
     }
 
-    /**
-     * Обрабатывает интент синхронно на главном диспетчере.
-     * Два быстрых клика не проскочат между чтением и записью состояния.
-     */
     fun onIntent(intent: TicTacToeIntent) {
         val newState = when (intent) {
             is TicTacToeIntent.CellClicked ->
@@ -39,6 +34,15 @@ class TicTacToeViewModel(
         }
         _uiState.value = TicTacToeUiState.fromGameState(newState)
         savedStateHandle[STATE_KEY] = newState
+    }
+
+    class Factory(
+        private val savedStateHandle: SavedStateHandle
+    ) : androidx.lifecycle.ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+            return TicTacToeViewModel(savedStateHandle) as T
+        }
     }
 
     companion object {

@@ -8,10 +8,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LocalLifecycleOwner
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.SavedStateRegistryOwner
-import androidx.lifecycle.SavedStateViewModelFactory
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.game.presentation.TicTacToeViewModel
 import com.example.game.ui.TicTacToeScreen
@@ -28,12 +27,11 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     val viewModel: TicTacToeViewModel = viewModel(
-                        factory = SavedStateViewModelFactory(
-                            LocalLifecycleOwner.current as SavedStateRegistryOwner
-                        )
+                        factory = TicTacToeViewModel.Factory(SavedStateHandle())
                     )
+                    val state by viewModel.uiState.collectAsState()
                     TicTacToeScreen(
-                        uiState = viewModel.uiState,
+                        uiState = state,
                         onIntent = viewModel::onIntent
                     )
                 }
