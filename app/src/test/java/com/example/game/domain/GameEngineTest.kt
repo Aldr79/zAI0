@@ -1,11 +1,10 @@
 package com.example.game.domain
 
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertEquals
-import org.junit.jupiter.api.assertFalse
-import org.junit.jupiter.api.assertNotNull
-import org.junit.jupiter.api.assertNull
-import org.junit.jupiter.api.assertTrue
 
 class GameEngineTest {
 
@@ -92,9 +91,9 @@ class GameEngineTest {
         var state = GameState()
         state = GameEngine.makeMove(state, 0) // X
         state = GameEngine.makeMove(state, 1) // O
-        state = GameEngine.makeMove(state, 3) // X
+        state = GameEngine.makeMove(state, 2) // X
         state = GameEngine.makeMove(state, 4) // O
-        state = GameEngine.makeMove(state, 6) // X
+        state = GameEngine.makeMove(state, 3) // X
         state = GameEngine.makeMove(state, 7) // O выигрывает 1-4-7
 
         assertEquals(RoundStatus.O_WON, state.status)
@@ -134,16 +133,16 @@ class GameEngineTest {
     @Test
     fun `draw when board is full with no winner`() {
         var state = GameState()
-        // X: 0,2,4,6,8 ; O: 1,3,5,7 — победителя нет, поле заполнено
+        // X: 0,2,5,6,7 ; O: 1,3,4,8 — победителя нет, поле заполнено
         state = GameEngine.makeMove(state, 0) // X
         state = GameEngine.makeMove(state, 1) // O
         state = GameEngine.makeMove(state, 2) // X
         state = GameEngine.makeMove(state, 3) // O
-        state = GameEngine.makeMove(state, 4) // X
-        state = GameEngine.makeMove(state, 5) // O
+        state = GameEngine.makeMove(state, 5) // X
+        state = GameEngine.makeMove(state, 4) // O
         state = GameEngine.makeMove(state, 6) // X
-        state = GameEngine.makeMove(state, 7) // O
-        state = GameEngine.makeMove(state, 8) // X — последняя клетка, ничья
+        state = GameEngine.makeMove(state, 8) // O
+        state = GameEngine.makeMove(state, 7) // X — последняя клетка, ничья
 
         assertEquals(RoundStatus.DRAW, state.status)
         assertNull(state.winningLine)
@@ -155,14 +154,14 @@ class GameEngineTest {
     @Test
     fun `win takes priority over draw on 9th move`() {
         var state = GameState()
-        // X замыкает главную диагональ 0-4-8 и заполняет последнюю клетку 8
+        // X: 0,4,1,3 + 8 — линия 0-4-8 замыкается девятым ходом, поле заполняется полностью
         state = GameEngine.makeMove(state, 0) // X
-        state = GameEngine.makeMove(state, 1) // O
-        state = GameEngine.makeMove(state, 2) // X
-        state = GameEngine.makeMove(state, 3) // O
+        state = GameEngine.makeMove(state, 2) // O
         state = GameEngine.makeMove(state, 4) // X
         state = GameEngine.makeMove(state, 5) // O
-        state = GameEngine.makeMove(state, 6) // X
+        state = GameEngine.makeMove(state, 1) // X
+        state = GameEngine.makeMove(state, 6) // O
+        state = GameEngine.makeMove(state, 3) // X
         state = GameEngine.makeMove(state, 7) // O
         state = GameEngine.makeMove(state, 8) // X — победа + заполнение поля
 
@@ -202,20 +201,16 @@ class GameEngineTest {
 
     private fun assertWinForLine(line: List<Int>, winner: Player) {
         var state = GameState()
-        val other = if (winner == Player.X) Player.O else Player.X
-        val otherCells = (0..8).filter { it !in line }.toMutableList()
-        var lineIdx = 0
-        var otherIdx = 0
-        while (lineIdx < line.size || otherIdx < otherCells.size) {
-            if (lineIdx < line.size &&
-                (otherIdx >= otherCells.size || state.status != RoundStatus.IN_PROGRESS || lineIdx <= otherIdx)) {
-                state = GameEngine.makeMove(state, line[lineIdx])
-                lineIdx++
+        val others = (0..8).filter { it !in line }
+        val opponentCells = listOf(others[0], others[2], others[5])
+        repeat(3) { i ->
+            if (winner == Player.X) {
+                state = GameEngine.makeMove(state, line[i])
+                if (i < 2) state = GameEngine.makeMove(state, opponentCells[i])
             } else {
-                state = GameEngine.makeMove(state, otherCells[otherIdx])
-                otherIdx++
+                state = GameEngine.makeMove(state, opponentCells[i])
+                state = GameEngine.makeMove(state, line[i])
             }
-            if (state.status != RoundStatus.IN_PROGRESS) break
         }
         assertEquals(
             if (winner == Player.X) RoundStatus.X_WON else RoundStatus.O_WON,
