@@ -1,0 +1,289 @@
+package com.example.game.ui
+
+import androidx.compose.animation.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.unit.dp
+import com.example.game.domain.Cell
+import com.example.game.domain.Cell.EMPTY
+import com.example.game.domain.Cell.O
+import com.example.game.domain.Cell.X
+import com.example.game.domain.Player
+import com.example.game.domain.RoundStatus
+import com.example.game.presentation.TicTacToeIntent
+import com.example.game.presentation.TicTacToeUiState
+
+@Composable
+fun TicTacToeScreen(
+    uiState: TicTacToeUiState,
+    onIntent: (TicTacToeIntent) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    // Анимация линии победы: прогресс 0f -> 1f за 300 мс.
+    val lineProgress by animateFloatAsState(
+        targetValue = if (uiState.status.isWon) 1f else 0f,
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+    )
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Счёт партии: три отдельных текста с собственными testTag.
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "X: ${uiState.score.xWins}",
+                modifier = Modifier.testTag("score_x"),
+                style = MaterialTheme.typography.titleLarge
+            )
+            Text(
+                text = "O: ${uiState.score.oWins}",
+                modifier = Modifier.testTag("score_o"),
+                style = MaterialTheme.typography.titleLarge
+            )
+            Text(
+                text = "Ничьи: ${uiState.score.draws}",
+                modifier = Modifier.testTag("score_draws"),
+                style = MaterialTheme.typography.titleLarge
+            )
+        }
+
+        // Индикатор хода / статуса раунда.
+        Text(
+            text = uiState.turnText,
+            modifier = Modifier.testTag("turn_indicator"),
+            style = MaterialTheme.typography.bodyLarge
+        )
+
+        // Игровое поле 3×3: квадрат, вписанное по ширине.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .align(Alignment.CenterHorizontally)
+        ) {
+            // Сетка (нижний слой).
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawGrid()
+            }
+
+            // Клетки — интерактивный слой с testTag.
+            Column(modifier = Modifier.fillMaxSize()) {
+                repeat(3) { row ->
+                    Row(modifier = Modifier.weight(1f)) {
+                        repeat(3) { col ->
+                            val index = row * 3 + col
+                            TicTacToeCell(
+                                index = index,
+                                cell = uiState.board[index],
+                                isWinningCell = uiState.winningLine?.contains(index) == true,
+                                onClick = { onIntent(TicTacToeIntent.CellClicked(index)) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Линия победы (верхний слой, поверх клеток).
+            if (uiState.status.isWon && uiState.winningLine != null) {
+                WinLine(
+                    winner = if (uiState.status == RoundStatus.X_WON) Player.X else Player.O,
+                    winningLine = uiState.winningLine!!,
+                    progress = lineProgress,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+
+        // Кнопка «Новая игра» — всегда доступна, включая время анимации победы.
+        Button(
+            onClick = { onIntent(TicTacToeIntent.NewGameClicked) },
+            modifier = Modifier.testTag("new_game_button").width(200.dp)
+        ) {
+            Text(text = "Новая игра")
+        }
+    }
+}
+
+/**
+ * Одиночная клетка поля. Рисует символ X или O с анимацией появления (alpha + scale, 180 мс).
+ */
+@Composable
+private fun TicTacToeCell(
+    index: Int,
+    cell: Cell,
+    isWinningCell: Boolean,
+    onClick: () -> Unit
+) {
+    val alpha by animateFloatAsState(
+        targetValue = if (cell != EMPTY) 1f else 0f,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (cell != EMPTY) 1f else 0.6f,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)
+    )
+
+    val description = when (cell) {
+        EMPTY -> "пусто"
+        X -> "X"
+        O -> "O"
+    }
+
+    Box(
+        modifier = Modifier
+            .weight(1f)
+            .aspectRatio(1f)
+            .testTag("cell_$index")
+            .clickable(onClick = onClick, enabled = true)
+            .contentDescription("Клетка ${index + 1}, $description")
+            .semantics {
+                role = androidx.compose.ui.semantics.SemanticsRole.Button
+            }
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    alpha = alpha
+                    scaleX = scale
+                    scaleY = scale
+                }
+        ) {
+            if (cell == EMPTY) return@Canvas
+
+            val center = size.center
+            val radius = min(size.width, size.height) * 0.34f
+            val strokeWidth = with(LocalDensity.current) { 6.dp.toPx() }
+            val color = when (cell) {
+                X -> MaterialTheme.colorScheme.primary
+                O -> MaterialTheme.colorScheme.tertiary
+                EMPTY -> return@Canvas
+            }
+
+            if (cell == X) {
+                drawLine(
+                    color = color,
+                    start = Offset(center.x - radius, center.y - radius),
+                    end = Offset(center.x + radius, center.y + radius),
+                    strokeWidth = strokeWidth,
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    color = color,
+                    start = Offset(center.x - radius, center.y + radius),
+                    end = Offset(center.x + radius, center.y - radius),
+                    strokeWidth = strokeWidth,
+                    cap = StrokeCap.Round
+                )
+            } else {
+                drawCircle(
+                    color = color,
+                    center = center,
+                    radius = radius,
+                    strokeWidth = strokeWidth,
+                    style = Paint.Style.Stroke
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Сетка поля 3×3.
+ */
+private fun DrawScope.drawGrid() {
+    val cellWidth = size.width / 3f
+    val cellHeight = size.height / 3f
+    val strokeWidth = with(LocalDensity.current) { 2.dp.toPx() }
+    val color = MaterialTheme.colorScheme.outlineVariant
+
+    // Вертикальные линии.
+    drawLine(
+        color = color,
+        start = Offset(cellWidth, 0f),
+        end = Offset(cellWidth, size.height),
+        strokeWidth = strokeWidth,
+        cap = StrokeCap.Round
+    )
+    drawLine(
+        color = color,
+        start = Offset(2f * cellWidth, 0f),
+        end = Offset(2f * cellWidth, size.height),
+        strokeWidth = strokeWidth,
+        cap = StrokeCap.Round
+    )
+    // Горизонтальные линии.
+    drawLine(
+        color = color,
+        start = Offset(0f, cellHeight),
+        end = Offset(size.width, cellHeight),
+        strokeWidth = strokeWidth,
+        cap = StrokeCap.Round
+    )
+    drawLine(
+        color = color,
+        start = Offset(0f, 2f * cellHeight),
+        end = Offset(size.width, 2f * cellHeight),
+        strokeWidth = strokeWidth,
+        cap = StrokeCap.Round
+    )
+}
+
+/**
+ * Линия победы: от центра первой клетки линии к центру третьей,
+ * прогресс отрисовки 0f -> 1f, клиппинг по границе поля.
+ */
+@Composable
+private fun WinLine(
+    winner: Player,
+    winningLine: List<Int>,
+    progress: Float,
+    modifier: Modifier = Modifier
+) {
+    val color = when (winner) {
+        Player.X -> MaterialTheme.colorScheme.primary
+        Player.O -> MaterialTheme.colorScheme.tertiary
+    }
+
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val cellSize = min(size.width, size.height) / 3f
+
+        fun centerOf(index: Int): Offset {
+            val row = index / 3
+            val col = index % 3
+            return Offset((col + 0.5f) * cellSize, (row + 0.5f) * cellSize)
+        }
+
+        val start = centerOf(winningLine[0])
+        val end = centerOf(winningLine[2])
+
+        // Интерполируем конечную точку по прогрессу: линия «дрисовывается» от первой к третьей клетке.
+        val currentEnd = Offset(
+            start.x + (end.x - start.x) * progress,
+            start.y + (end.y - start.y) * progress
+        )
+
+        // Клиппинг по прямоугольнику поля — линия не выходит за границы.
+        clipRect()
+
+        val strokeWidth = with(LocalDensity.current) { 7.dp.toPx() }
+
+        drawLine(
+            color = color,
+            start = start,
+            end = currentEnd,
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+    }
+}
