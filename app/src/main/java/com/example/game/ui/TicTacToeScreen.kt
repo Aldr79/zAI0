@@ -1,33 +1,40 @@
 package com.example.game.ui
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.weight
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.SemanticsRole
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.game.domain.Cell
 import com.example.game.domain.Cell.EMPTY
@@ -38,6 +45,7 @@ import com.example.game.domain.RoundStatus
 import com.example.game.domain.isWon
 import com.example.game.presentation.TicTacToeIntent
 import com.example.game.presentation.TicTacToeUiState
+import kotlin.math.min
 
 @Composable
 fun TicTacToeScreen(
@@ -48,10 +56,11 @@ fun TicTacToeScreen(
     // Анимация линии победы: прогресс 0f -> 1f за 300 мс.
     val lineProgress by animateFloatAsState(
         targetValue = if (uiState.status.isWon) 1f else 0f,
-        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        label = "winLineProgress"
     )
 
-    // Цвета и плотность вычисляются в composable-контексте (не внутри Canvas-лямбд).
+    // Цвета вычисляются в composable-контексте (не внутри Canvas-лямбд).
     val gridColor = MaterialTheme.colorScheme.outlineVariant
 
     Column(
@@ -63,7 +72,10 @@ fun TicTacToeScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Счёт партии: три отдельных текста с собственными testTag.
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Text(
                 text = "X: ${uiState.score.xWins}",
                 modifier = Modifier.testTag("score_x"),
@@ -120,10 +132,11 @@ fun TicTacToeScreen(
             }
 
             // Линия победы (верхний слой, поверх клеток).
-            if (uiState.status.isWon && uiState.winningLine != null) {
+            val winningLine = uiState.winningLine
+            if (uiState.status.isWon && winningLine != null) {
                 WinLine(
                     winner = if (uiState.status == RoundStatus.X_WON) Player.X else Player.O,
-                    winningLine = uiState.winningLine!!,
+                    winningLine = winningLine,
                     progress = lineProgress,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -133,7 +146,9 @@ fun TicTacToeScreen(
         // Кнопка «Новая игра» — всегда доступна, включая время анимации победы.
         Button(
             onClick = { onIntent(TicTacToeIntent.NewGameClicked) },
-            modifier = Modifier.testTag("new_game_button").width(200.dp)
+            modifier = Modifier
+                .testTag("new_game_button")
+                .width(200.dp)
         ) {
             Text(text = "Новая игра")
         }
@@ -153,18 +168,20 @@ private fun TicTacToeCell(
 ) {
     val alpha by animateFloatAsState(
         targetValue = if (cell != EMPTY) 1f else 0f,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "cellAlpha"
     )
     val scale by animateFloatAsState(
         targetValue = if (cell != EMPTY) 1f else 0.6f,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "cellScale"
     )
 
     // Цвет и толщина линии вычисляются в composable-контексте.
     val cellColor = when (cell) {
         X -> MaterialTheme.colorScheme.primary
         O -> MaterialTheme.colorScheme.tertiary
-        EMPTY -> null
+        EMPTY -> Color.Unspecified
     }
     val strokeWidth = with(LocalDensity.current) { 6.dp.toPx() }
 
@@ -178,22 +195,22 @@ private fun TicTacToeCell(
         modifier = modifier
             .aspectRatio(1f)
             .testTag("cell_$index")
-            .clickable(onClick = onClick, enabled = true)
-            .contentDescription("Клетка ${index + 1}, $description")
+            .clickable(onClick = onClick)
             .semantics {
-                role = SemanticsRole.Button
+                contentDescription = "Клетка ${index + 1}, $description"
+                role = Role.Button
             }
     ) {
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    alpha = alpha
-                    scaleX = scale
-                    scaleY = scale
+                    this.alpha = alpha
+                    this.scaleX = scale
+                    this.scaleY = scale
                 }
         ) {
-            if (cell == EMPTY || cellColor == null) return@Canvas
+            if (cell == EMPTY) return@Canvas
 
             val center = size.center
             val radius = min(size.width, size.height) * 0.34f
@@ -218,7 +235,6 @@ private fun TicTacToeCell(
                     color = cellColor,
                     center = center,
                     radius = radius,
-                    strokeWidth = strokeWidth,
                     style = Stroke(width = strokeWidth)
                 )
             }
@@ -300,17 +316,17 @@ private fun WinLine(
             start.y + (end.y - start.y) * progress
         )
 
-        // Клиппинг по прямоугольнику поля — линия не выходит за границы.
-        clipRect()
-
         val strokeWidth = 7.dp.toPx() // DrawScope сам является Density
 
-        drawLine(
-            color = winColor,
-            start = start,
-            end = currentEnd,
-            strokeWidth = strokeWidth,
-            cap = StrokeCap.Round
-        )
+        // Клиппинг по прямоугольнику поля — линия не выходит за границы.
+        clipRect {
+            drawLine(
+                color = winColor,
+                start = start,
+                end = currentEnd,
+                strokeWidth = strokeWidth,
+                cap = StrokeCap.Round
+            )
+        }
     }
 }

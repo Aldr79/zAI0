@@ -36,15 +36,6 @@ class TicTacToeViewModel(
         savedStateHandle[STATE_KEY] = newState
     }
 
-    class Factory(
-        private val savedStateHandle: SavedStateHandle
-    ) : androidx.lifecycle.ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
-            return TicTacToeViewModel(savedStateHandle) as T
-        }
-    }
-
     companion object {
         private const val STATE_KEY = "tictactoe_game_state"
     }
