@@ -159,7 +159,7 @@ $env:GRADLE_USER_HOME = 'C:\gradle-home'
 
 Остаточный риск, зафиксированный честно: AC-20, AC-21, AC-22 — `NOT RUN` (нет эмулятора), UI-набор только скомпилирован. Это ограничение окружения QA, а не найденный дефект; проверка переносится на устройство.
 
-PR в `main`: см. `docs/STATE.md` и `docs/reports/kuzmich.md`.
+PR в `main`: https://github.com/Aldr79/zAI0/pull/1
 
 ---
 
