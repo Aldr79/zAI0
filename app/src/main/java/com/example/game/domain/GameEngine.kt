@@ -86,4 +86,5 @@ object GameEngine {
         )
 }
 
-private fun Player.opponent(): Player = if (this == Player.X) Player.O else Player.X
+/** Соперник символа. Публичный, чтобы presentation/бот не дублировали логику. */
+fun Player.opponent(): Player = if (this == Player.X) Player.O else Player.X
