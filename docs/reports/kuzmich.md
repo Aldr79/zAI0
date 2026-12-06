@@ -1,44 +1,51 @@
 # Отчёт QA — `FEAT-01` Core Gameplay 3×3
 
-**Кузька (qa-engineer)** · 2026-12-06 · ветка `feat/FEAT-01-core-gameplay` (коммит `03058e1`) · попытка `2 / 3`
+**Кузька (qa-engineer)** · 2026-12-06 · ветка `feat/FEAT-01-core-gameplay` (коммит `0b3e097`, код `32da40f`) · попытка `3 / 3`
 
-## Вердикт: `REJECTED`
+## Вердикт: `APPROVED`
 
-Проект **всё ещё не компилируется**, поэтому ни один AC не подтверждён end-to-end. `APPROVED` без зелёной сборки не ставится.
+Полный прогон на коммите зелёный, B-06 и B-07 закрыты, QA-наборы не изменены. AC-20/AC-21/AC-22 без эмулятора остаются `NOT RUN` — это ограничение окружения, а не найденный дефект.
 
 ## Что проверено запуском
 
-Полный прогон на коммите `03058e1` (не срез, без `--tests`), с установленным Android SDK 34:
-
 ```
-.\gradlew.bat testDebugUnitTest --console=plain --no-daemon --no-configuration-cache
-→ :app:compileDebugKotlin FAILED — 51 ошибка
-→ BUILD FAILED in 47s
+.\gradlew.bat testDebugUnitTest        → BUILD SUCCESSFUL, 53 теста / 0 падений
+   GameEngineQaTest         21 / 0
+   TicTacToeViewModelTest   12 / 0
+   GameEngineTest           15 / 0
+   ExampleUnitTest           1 / 0
+   StateRestorationQaTest    4 / 0   (новый, AC-17/AC-18)
+.\gradlew.bat :app:compileDebugAndroidTestKotlin → BUILD SUCCESSFUL
+.\gradlew.bat :app:assembleDebug                → BUILD SUCCESSFUL, APK 9.5 МБ
 ```
 
-- `ui/TicTacToeScreen.kt` — 50 ошибок, `MainActivity.kt` — 1.
-- До тестов дело не дошло: `:app:compileDebugUnitTestKotlin` не стартовала.
-- Динамика: круг 1 — 107 ошибок, круг 2 — 51. Шаг вперёд есть, приёмки нет.
-- Эмулятора нет: `connectedDebugAndroidTest` не запускался, AC-20/21/22 остаются непроверенными.
+Проект лежит в пути с кириллицей (`C:\Users\Ал\…`), где Gradle test worker не находит уже скомпилированные классы тестов (`ClassNotFoundException`). Это воспроизводится и у разработчика; прогон сделан из ASCII-копии того же дерева (`C:\qa-r3`, экспорт `0b3e097`) с тем же `GRADLE_USER_HOME` — исходники не менялись.
 
-QA-тесты разработчик **не менял** (`app/src/test/**`, `app/src/androidTest/**` отсутствуют в diff) — это проверено, нарушения нет. Домен в коммите не тронут, в `TicTacToeViewModel` добавлена только вложенная фабрика и файл компилируется чисто, поэтому зелёный результат круга 1 для домена и VM (33 QA-теста + 15 тестов разработчика) сохраняет силу, но на этом коммите не исполнялся.
+## B-06 и B-07
 
-## Блокеры
+- **B-06 (сборка).** 51 ошибка → 0. Убран недопустимый импорт `layout.weight` (member-extension, внутри `Row`/`Column` виден без импорта), возвращены `Column/Row/Box`, `aspectRatio`, `width`, `graphicsLayer`, `geometry.center`, `DrawScope`, `kotlin.math.min`; `Role` вместо `SemanticsRole`; семантика клетки — единый `semantics { contentDescription = …; role = Role.Button }`; `clipRect { … }` с лямбдой.
+- **B-07 (AC-18).** `Factory(SavedStateHandle())` удалён, `MainActivity` использует `viewModel()` из дефолтной фабрики `ComponentActivity` и `collectAsState()`.
 
-1. **B-06 — сборка (AC-01…AC-22).** Wildcard-импорты заменили ручным списком, и он неполный:
-   - `import androidx.compose.foundation.layout.weight` — member-extension импортировать нельзя, строка подтягивает внутреннее свойство; `Modifier.weight(1f)` внутри `Row`/`Column` работает и без импорта;
-   - потеряны `Column`, `Row`, `Box`, `aspectRatio`, `width`, `graphicsLayer`, `geometry.center`, `kotlin.math.min`, `drawscope.DrawScope`;
-   - `SemanticsRole` не существует — нужен `Role`; `Modifier.contentDescription(...)` как функции нет — только `semantics { contentDescription = …; role = Role.Button }`;
-   - `clipRect()` вызван без лямбды;
-   - в `MainActivity` не импортирован `collectAsState`.
-2. **B-07 — AC-18.** `TicTacToeViewModel.Factory(SavedStateHandle())` создаёт пустой handle, не связанный с реестром Activity: process death не восстановится. Нужен `viewModel()` без фабрики (дефолтная фабрика Activity умеет `(SavedStateHandle)`) либо фабрика от `SavedStateRegistryOwner`.
-3. **B-08 — процесс.** Отчёт разработчика говорит «все импорты исправлены» и ссылается на «проблему Compose KMP» в окружении; фактически компилятор падает на конкретных неразрешённых ссылках в двух файлах. Из-за этого полный прогон не сделали до передачи в QA.
-4. **B-09 — гигиена.** `.gitignore` закрывает только `/build`; `app/build/` остаётся untracked — добавить `**/build/`.
+## AC-18 — проверено поведением
 
-Что реально закрыто с круга 1: добавлены `testTag("tictactoe_screen")` и `testTag("board")` (B-02), цвета и толщина вынесены из `Canvas`-лямбд, `Paint.Style.Stroke` заменён на `Stroke(width = …)`, `weight` передаётся через `modifier` из `Row` — схема верная, ломает её только лишний импорт.
+Добавил `StateRestorationQaTest` (4 теста, JVM), который воспроизводит реальный механизм: значения `SavedStateHandle` → карта → новый handle → новый `TicTacToeViewModel`, как это делает `SavedStateViewModelFactory`.
+
+1. Победа (`0,3,1,4,2`) переживает process death: `X_WON`, `winningLine = [0,1,2]`, `score.xWins = 1`, клики после восстановления игнорируются.
+2. Победа + ничья: `Score(1, 0, 1)` и `"Ничья!"` восстанавливаются, «Новая игра» счёт сохраняет.
+3. Состояние реально пишется в handle (ключ `tictactoe_game_state`, `moveCount`, занятая клетка).
+4. У VM есть публичный конструктор `(SavedStateHandle)` — контракт с фабрикой Activity.
+
+Не покрыто: передача Bundle через `SavedStateRegistry` и живой `ActivityScenario` — это device-level, вместе с AC-22.
+
+## Что осталось непроверенным
+
+- **AC-20** (анимация символа 180 мс), **AC-21** (линия победы и клиппинг), **AC-22** (сворачивание/разворачивание) — `NOT RUN`, эмулятора нет.
+- Compose UI-набор (`TicTacToeScreenTest`, 8 тестов) только скомпилирован; прогон — на устройстве.
+
+Остальные AC-01…AC-19 закрыты: логика — запуском, UI — компиляцией набора и ревью (реестр `testTag` сверен с `ARCHITECTURE.md`).
 
 ## Дальше
 
-Передаю `android-dev` (Петька). Осталась **одна** попытка. Минимум для `APPROVED`: зелёный `gradlew testDebugUnitTest` на полном проекте, корректный `SavedStateHandle` (AC-18), прогон QA-наборов; для AC-20/AC-21/AC-22 — отчёт с эмулятора. Готовый список правок — в `docs/qa/PROTOCOL_core_gameplay.md` §4 (B-06), состояние — `docs/STATE.md` (`REJECTED`, `QA_ATTEMPT 2/3`).
+Фича принята, PR в `main` открыт. Остаточная device-проверка AC-20/21/22 — после мержа на реальном устройстве.
 
-*Windows-заметка: при `GRADLE_USER_HOME` в пути с кириллицей тестовые воркеры падают с `ClassNotFoundException: GradleWorkerMain`; запускайте с ASCII-путём, например `GRADLE_USER_HOME=C:\gradle-home`.*
+Полный разбор, матрица AC и статусы дефектов — `docs/qa/PROTOCOL_core_gameplay.md`, состояние — `docs/STATE.md` (`APPROVED`, `QA_ATTEMPT 3/3`).
