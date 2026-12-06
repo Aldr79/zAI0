@@ -7,10 +7,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.game.presentation.TicTacToeViewModel
+import com.example.game.ui.TicTacToeScreen
 import com.example.game.ui.theme.TicTacToeTheme
 
 class MainActivity : ComponentActivity() {
@@ -23,22 +25,17 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    TicTacToeScreen()
+                    // Default factory of ComponentActivity constructs the ViewModel with
+                    // (SavedStateHandle) backed by the Activity's SavedStateRegistry,
+                    // so the board/score survive process death (AC-17/AC-18).
+                    val viewModel: TicTacToeViewModel = viewModel()
+                    val state by viewModel.uiState.collectAsState()
+                    TicTacToeScreen(
+                        uiState = state,
+                        onIntent = viewModel::onIntent
+                    )
                 }
             }
         }
-    }
-}
-
-@Composable
-fun TicTacToeScreen() {
-    Text(text = "Tic Tac Toe")
-}
-
-@Preview(showBackground = true)
-@Composable
-fun TicTacToePreview() {
-    TicTacToeTheme {
-        TicTacToeScreen()
     }
 }
