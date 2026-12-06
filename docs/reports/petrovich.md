@@ -1,39 +1,41 @@
-📋 **Петька (android-dev) — FEAT-01: Core Gameplay 3×3, круг 3**
+📋 **Петька (android-dev) — FEAT-02: ИИ-соперник, круг 1**
 
-Исправлены блокеры B-06 и B-07 из `docs/qa/PROTOCOL_core_gameplay.md` §4 после REJECTED (QA_ATTEMPT 2/3). Отчёт круга 2, упавшего на квоте провайдера, заменён этим.
+Реализована фича по `docs/SPEC_bot_ai.md` на ветке `feat/FEAT-02-bot-ai` (коммит `f58e703` поверх аналитического `770983d`). Домен и UI `FEAT-01` не переписаны: бот ходит тем же `GameEngine.makeMove`, победы/ничьи/линия/счёт считаются идентично PvP.
 
-## Что исправлено
+## Что сделано
 
-- **B-06, `ui/TicTacToeScreen.kt`**
-  - удалён недопустимый `import androidx.compose.foundation.layout.weight` (member-extension, внутри `Row`/`Column` виден без импорта);
-  - восстановлены явные импорты `Column`, `Row`, `Box`, `aspectRatio`, `width`, `graphicsLayer`, `geometry.center`, `drawscope.DrawScope`, `kotlin.math.min`;
-  - `SemanticsRole` → `Role`: `semantics { contentDescription = "Клетка N, X|O|пусто"; role = Role.Button }`, несуществующий `Modifier.contentDescription(...)` убран;
-  - `clipRect()` теперь вызывается с лямбдой и реально клиппит линию победы;
-  - `drawCircle` получает только `style = Stroke(width = …)` (лишний `strokeWidth` убран);
-  - в `graphicsLayer` — `this.alpha/scaleX/scaleY`, чтобы не присваивать внешние `val`.
-- **B-07 (AC-18), `MainActivity.kt` / `presentation/TicTacToeViewModel.kt`**
-  - удалён вложенный `Factory(SavedStateHandle())`, не связанный с реестром Activity;
-  - `viewModel()` берётся из дефолтной фабрики `ComponentActivity`, которая конструирует VM с `(SavedStateHandle)` из `SavedStateRegistry` — поле и счёт переживают process death;
-  - `uiState` собирается через `collectAsState()`.
-
-Инварианты спеки не тронуты: фиксированный порядок `WIN_LINES`, приоритет победы над ничьей на 9-м ходу, синхронный игнор занятых клеток и кликов после финала, `SavedStateHandle` для поля и счёта. QA-тесты (`GameEngineQaTest`, `TicTacToeViewModelTest`, `TicTacToeScreenTest`) не изменялись.
+- **`domain/BotConfig.kt`** — `GameMode` (`PVP`/`VS_BOT`), `BotDifficulty` (`EASY`/`MEDIUM`/`HARD`), `FirstMover` (`HUMAN`/`BOT`), `BotConfig` с вычисляемыми `humanSymbol`/`botSymbol`. В доменный `GameState` не добавлено — контракт `FEAT-01` не менялся.
+- **`domain/BotEngine.kt`** — `chooseMove(state, difficulty, random)`:
+  - `EASY` — равномерный случайный ход в пустую клетку;
+  - `MEDIUM` — с вероятностью `0.25` случайный ход, иначе оптимальный (ошибка только на MEDIUM);
+  - `HARD` — полный alpha-beta минимакс, никогда не проигрывает, tie-break по наименьшему индексу (перебор `0..8`, строгое `>`);
+  - `mixSeed(seed, moveCount) = seed * 31 + moveCount`, `BOT_THINK_DELAY_MS = 600`.
+- **`presentation/TicTacToeViewModel.kt`**
+  - новые интенты `ModeSelected` / `DifficultySelected` / `FirstMoverSelected`; состояние расширено `config`, `isBotThinking`, `humanSymbol`, `botSymbol`;
+  - задержка хода 600 мс через `viewModelScope` + генерационный токен: «Новая игра» и смена настроек инвалидируют протухший ход;
+  - клики человека в `VS_BOT` игнорируются, пока `isBotThinking` или ход не его;
+  - смена режима сбрасывает поле и счёт; смена сложности/первого хода — новый раунд с сохранением счёта; повторный выбор — no-op;
+  - `SavedStateHandle`: `game_mode`, `bot_difficulty`, `first_mover` пишутся только при отличии от дефолта, `bot_random_seed` — лениво, при первом ходе бота. В PvP handle содержит только `tictactoe_game_state`, как в `FEAT-01` (это проверил QA-тест `StateRestorationQaTest`, сначала падал и был исправлен).
+- **`ui/TicTacToeScreen.kt`** — панель `settings_panel` с чипами режима, сложности и первого хода (только в `VS_BOT`), `human_symbol_label`, `bot_thinking_indicator`, приглушение и блокировка клеток во время раздумий. Все теги и инварианты `FEAT-01` сохранены.
+- **Тесты разработчика:** `BotEngineTest` (12) и `TicTacToeBotViewModelTest` (15) покрывают AC-B01…AC-B25 по слоям. QA-наборы (`GameEngineQaTest`, `TicTacToeViewModelTest`, `TicTacToeScreenTest`, `StateRestorationQaTest`) не изменялись.
 
 ## Локальная проверка
 
 ```
-gradlew testDebugUnitTest        -> BUILD SUCCESSFUL
-  GameEngineQaTest          21 / 0 failures
-  TicTacToeViewModelTest    12 / 0 failures
-  GameEngineTest            15 / 0 failures
-  ExampleUnitTest            1 / 0 failures
-gradlew :app:compileDebugAndroidTestKotlin  -> BUILD SUCCESSFUL
-gradlew :app:assembleDebug                  -> BUILD SUCCESSFUL
+gradlew testDebugUnitTest  -> BUILD SUCCESSFUL, 80 tests / 0 failures
+  BotEngineTest                 12 / 0
+  TicTacToeBotViewModelTest     15 / 0
+  GameEngineQaTest              21 / 0
+  TicTacToeViewModelTest        12 / 0
+  StateRestorationQaTest         4 / 0
+  GameEngineTest                15 / 0
+  ExampleUnitTest                1 / 0
+gradlew :app:compileDebugAndroidTestKotlin -> BUILD SUCCESSFUL
+gradlew :app:assembleDebug                 -> BUILD SUCCESSFUL
 ```
 
 Окружение: Windows, JDK 17.0.17 (Temurin), Android SDK 34 (`C:\Android\sdk`), Gradle 8.9, `GRADLE_USER_HOME=C:\gradle-home-fresh`.
 
-**Ограничение окружения:** рабочая папка агента — `C:\Users\Ал\…` (кириллица). При прогоне прямо из неё Gradle test worker падает с `ClassNotFoundException` на классах тестов (класс-файлы при этом собраны), то есть это дефект пути, а не кода. Поэтому прогон выполнен из ASCII-копии того же дерева (`C:\zai0-asc`) с теми же исходниками и тем же `GRADLE_USER_HOME` — там всё зелёное. Кузьке: если её окружение использует ASCII-путь, прогон должен пройти штатно.
+**Ограничение окружения:** кириллица в пути рабочей папки валит Gradle test worker (`ClassNotFoundException`), поэтому прогон выполнен из ASCII-копии того же дерева (`C:\zai0-asc2`) с теми же исходниками. UI-набор `connectedDebugAndroidTest` без эмулятора не запускается — проверена только компиляция; AC-B22 по визуальной задержке индикатора остаётся за QA с эмулятором.
 
-UI-набор Кузьки (`connectedDebugAndroidTest`) без эмулятора не запускается — проверена только компиляция (`compileDebugAndroidTestKotlin`). AC-20/21/22 остаются `NOT RUN` по эмулятору.
-
-STATE → `READY_FOR_QA`. Следующий агент: Кузька (qa-engineer). Это третья и последняя попытка.
+STATE → `READY_FOR_QA`, QA_ATTEMPT `0/3`. Следующий агент: Кузька (qa-engineer).
