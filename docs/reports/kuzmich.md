@@ -60,6 +60,6 @@
 
 ## Дальше
 
-PR в `main`: <!-- PR_LINK -->
+PR в `main`: https://github.com/Aldr79/zAI0/pull/3
 
 Полный разбор, матрица AC-B01…B25 и статусы дефектов — `docs/qa/PROTOCOL_bot_ai.md`, состояние — `docs/STATE.md` (`APPROVED`, `QA_ATTEMPT 1/3`).

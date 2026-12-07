@@ -213,4 +213,4 @@ $env:GRADLE_USER_HOME = 'C:\gradle-home'
 
 Остаточный риск: AC-B22 и визуальная часть AC-B23 — `NOT RUN` без эмулятора; minor B-10 (ленивая генерация сида) не влияет на AC и зафиксирован для будущего круга. Это ограничения окружения/edge-кейс, а не блокеры.
 
-PR в `main`: <!-- PR_LINK -->
+PR в `main`: https://github.com/Aldr79/zAI0/pull/3
