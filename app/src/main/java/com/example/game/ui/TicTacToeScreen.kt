@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +15,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,10 +41,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.example.game.domain.BotDifficulty
 import com.example.game.domain.Cell
 import com.example.game.domain.Cell.EMPTY
 import com.example.game.domain.Cell.O
 import com.example.game.domain.Cell.X
+import com.example.game.domain.FirstMover
+import com.example.game.domain.GameMode
 import com.example.game.domain.Player
 import com.example.game.domain.RoundStatus
 import com.example.game.domain.isWon
@@ -63,14 +71,20 @@ fun TicTacToeScreen(
     // Цвета вычисляются в composable-контексте (не внутри Canvas-лямбд).
     val gridColor = MaterialTheme.colorScheme.outlineVariant
 
+    // Пока думает бот, клетки визуально приглушены и не принимают клики.
+    val cellsEnabled = !uiState.isBotThinking
+
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp)
             .testTag("tictactoe_screen"),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        SettingsPanel(uiState = uiState, onIntent = onIntent)
+
         // Счёт партии: три отдельных текста с собственными testTag.
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -93,10 +107,13 @@ fun TicTacToeScreen(
             )
         }
 
-        // Индикатор хода / статуса раунда.
+        // Индикатор хода / статуса раунда. Во время раздумий бота это тот же
+        // элемент, но с тегом bot_thinking_indicator (§5.2 допускает совпадение).
         Text(
             text = uiState.turnText,
-            modifier = Modifier.testTag("turn_indicator"),
+            modifier = Modifier.testTag(
+                if (uiState.isBotThinking) "bot_thinking_indicator" else "turn_indicator"
+            ),
             style = MaterialTheme.typography.bodyLarge
         )
 
@@ -124,6 +141,7 @@ fun TicTacToeScreen(
                                 index = index,
                                 cell = uiState.board[index],
                                 isWinningCell = uiState.winningLine?.contains(index) == true,
+                                enabled = cellsEnabled,
                                 onClick = { onIntent(TicTacToeIntent.CellClicked(index)) }
                             )
                         }
@@ -156,6 +174,119 @@ fun TicTacToeScreen(
 }
 
 /**
+ * Панель настроек режима. В PvP показывается только выбор режима;
+ * сложность и первый ход — исключительно в VS_BOT.
+ */
+@Composable
+private fun SettingsPanel(
+    uiState: TicTacToeUiState,
+    onIntent: (TicTacToeIntent) -> Unit
+) {
+    val config = uiState.config
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("settings_panel"),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = config.mode == GameMode.PVP,
+                onClick = { onIntent(TicTacToeIntent.ModeSelected(GameMode.PVP)) },
+                label = { Text("PvP") },
+                modifier = Modifier.testTag("mode_pvp")
+            )
+            FilterChip(
+                selected = config.mode == GameMode.VS_BOT,
+                onClick = { onIntent(TicTacToeIntent.ModeSelected(GameMode.VS_BOT)) },
+                label = { Text("Против бота") },
+                modifier = Modifier.testTag("mode_vs_bot")
+            )
+        }
+
+        if (config.mode == GameMode.VS_BOT) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .testTag("difficulty_selector")
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                DifficultyChip(
+                    label = "Лёгкий",
+                    tag = "difficulty_easy",
+                    selected = config.difficulty == BotDifficulty.EASY,
+                    onSelect = { onIntent(TicTacToeIntent.DifficultySelected(BotDifficulty.EASY)) }
+                )
+                DifficultyChip(
+                    label = "Средний",
+                    tag = "difficulty_medium",
+                    selected = config.difficulty == BotDifficulty.MEDIUM,
+                    onSelect = { onIntent(TicTacToeIntent.DifficultySelected(BotDifficulty.MEDIUM)) }
+                )
+                DifficultyChip(
+                    label = "Сложный",
+                    tag = "difficulty_hard",
+                    selected = config.difficulty == BotDifficulty.HARD,
+                    onSelect = { onIntent(TicTacToeIntent.DifficultySelected(BotDifficulty.HARD)) }
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .testTag("first_move_selector")
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = config.firstMover == FirstMover.HUMAN,
+                    onClick = { onIntent(TicTacToeIntent.FirstMoverSelected(FirstMover.HUMAN)) },
+                    label = { Text("Вы") },
+                    modifier = Modifier.testTag("first_human")
+                )
+                FilterChip(
+                    selected = config.firstMover == FirstMover.BOT,
+                    onClick = { onIntent(TicTacToeIntent.FirstMoverSelected(FirstMover.BOT)) },
+                    label = { Text("Бот") },
+                    modifier = Modifier.testTag("first_bot")
+                )
+            }
+
+            Text(
+                text = uiState.humanSymbolLabel.orEmpty(),
+                modifier = Modifier.testTag("human_symbol_label"),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+    }
+}
+
+@Composable
+private fun DifficultyChip(
+    label: String,
+    tag: String,
+    selected: Boolean,
+    onSelect: () -> Unit
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onSelect,
+        label = { Text(label) },
+        modifier = Modifier.testTag(tag)
+    )
+}
+
+/**
  * Одиночная клетка поля. Рисует символ X или O с анимацией появления (alpha + scale, 180 мс).
  */
 @Composable
@@ -164,6 +295,7 @@ private fun TicTacToeCell(
     index: Int,
     cell: Cell,
     isWinningCell: Boolean,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     val alpha by animateFloatAsState(
@@ -184,6 +316,7 @@ private fun TicTacToeCell(
         EMPTY -> Color.Unspecified
     }
     val strokeWidth = with(LocalDensity.current) { 6.dp.toPx() }
+    val cellAlpha = if (enabled) 1f else 0.45f
 
     val description = when (cell) {
         EMPTY -> "пусто"
@@ -195,7 +328,8 @@ private fun TicTacToeCell(
         modifier = modifier
             .aspectRatio(1f)
             .testTag("cell_$index")
-            .clickable(onClick = onClick)
+            .graphicsLayer { this.alpha = cellAlpha }
+            .clickable(enabled = enabled, onClick = onClick)
             .semantics {
                 contentDescription = "Клетка ${index + 1}, $description"
                 role = Role.Button
