@@ -1,7 +1,10 @@
 package com.example.game.ui
 
+import android.animation.ValueAnimator
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -9,12 +12,15 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
@@ -22,6 +28,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -36,10 +43,15 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.example.game.domain.BotDifficulty
 import com.example.game.domain.Cell
@@ -55,24 +67,43 @@ import com.example.game.presentation.TicTacToeIntent
 import com.example.game.presentation.TicTacToeUiState
 import kotlin.math.min
 
+/**
+ * Экран игры. Доступность (FEAT-03, этап 3):
+ * - клетки: `contentDescription` в формате «Клетка {n}, пусто|X|O» (его ищет androidTest),
+ *   отдельный `stateDescription`, `selected` для выигрышной линии, `disabled` вне хода;
+ * - индикатор хода и финал раунда — `liveRegion = Polite`, без перевода фокуса;
+ * - счёт — отдельные узлы с осмысленным чтением, переносятся при крупном шрифте;
+ * - чипы — фактическая цель ≥ 48 dp через `minimumInteractiveComponentSize`;
+ * - «Новая игра» — видимая высота ≥ 48 dp и ширина по тексту;
+ * - анимации (линия победы, появление символа) отключаются при выключенных анимациях системы;
+ * - сетка поля — `outline` (≥ 3:1 в обеих темах), победа передаётся не только цветом.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TicTacToeScreen(
     uiState: TicTacToeUiState,
     onIntent: (TicTacToeIntent) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Анимация линии победы: прогресс 0f -> 1f за 300 мс.
+    // Системные анимации выключены (API 26+, minSdk = 26) — сразу конечное состояние.
+    val motionEnabled = ValueAnimator.areAnimatorsEnabled()
+    val animationSpec: AnimationSpec<Float> =
+        if (motionEnabled) tween(durationMillis = 300, easing = FastOutSlowInEasing) else snap()
+
+    // Анимация линии победы: прогресс 0f -> 1f за 300 мс (или мгновенно).
     val lineProgress by animateFloatAsState(
         targetValue = if (uiState.status.isWon) 1f else 0f,
-        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        animationSpec = animationSpec,
         label = "winLineProgress"
     )
 
     // Цвета вычисляются в composable-контексте (не внутри Canvas-лямбд).
-    val gridColor = MaterialTheme.colorScheme.outlineVariant
+    // `outline` вместо `outlineVariant`: сетка читается и в светлой, и в тёмной теме.
+    val gridColor = MaterialTheme.colorScheme.outline
 
     // Пока думает бот, клетки визуально приглушены и не принимают клики.
     val cellsEnabled = !uiState.isBotThinking
+    val roundInProgress = uiState.status == RoundStatus.IN_PROGRESS
 
     Column(
         modifier = modifier
@@ -85,35 +116,41 @@ fun TicTacToeScreen(
     ) {
         SettingsPanel(uiState = uiState, onIntent = onIntent)
 
-        // Счёт партии: три отдельных текста с собственными testTag.
-        Row(
+        // Счёт партии: три отдельных текста с собственными testTag (не merged-узел,
+        // иначе `score_x` исчезнет из merged-дерева androidTest). FlowRow переносит
+        // элементы при fontScale 2.0 вместо обрезки.
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
+            ScoreText(
                 text = "X: ${uiState.score.xWins}",
-                modifier = Modifier.testTag("score_x"),
-                style = MaterialTheme.typography.titleLarge
+                description = "Побед X: ${uiState.score.xWins}",
+                tag = "score_x"
             )
-            Text(
+            ScoreText(
                 text = "O: ${uiState.score.oWins}",
-                modifier = Modifier.testTag("score_o"),
-                style = MaterialTheme.typography.titleLarge
+                description = "Побед O: ${uiState.score.oWins}",
+                tag = "score_o"
             )
-            Text(
+            ScoreText(
                 text = "Ничьи: ${uiState.score.draws}",
-                modifier = Modifier.testTag("score_draws"),
-                style = MaterialTheme.typography.titleLarge
+                description = "Ничьих: ${uiState.score.draws}",
+                tag = "score_draws"
             )
         }
 
         // Индикатор хода / статуса раунда. Во время раздумий бота это тот же
         // элемент, но с тегом bot_thinking_indicator (§5.2 допускает совпадение).
+        // liveRegion: смена хода и финал объявляются без перевода фокуса.
         Text(
             text = uiState.turnText,
-            modifier = Modifier.testTag(
-                if (uiState.isBotThinking) "bot_thinking_indicator" else "turn_indicator"
-            ),
+            modifier = Modifier
+                .testTag(
+                    if (uiState.isBotThinking) "bot_thinking_indicator" else "turn_indicator"
+                )
+                .semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyLarge
         )
 
@@ -136,12 +173,19 @@ fun TicTacToeScreen(
                     Row(modifier = Modifier.weight(1f)) {
                         repeat(3) { col ->
                             val index = row * 3 + col
+                            val cell = uiState.board[index]
+                            // Кликабельна только свободная клетка в идущем раунде:
+                            // занятая клетка и поле после финала — disabled для a11y.
+                            val canPlay = cellsEnabled && roundInProgress && cell == EMPTY
                             TicTacToeCell(
                                 modifier = Modifier.weight(1f),
                                 index = index,
-                                cell = uiState.board[index],
+                                cell = cell,
                                 isWinningCell = uiState.winningLine?.contains(index) == true,
-                                enabled = cellsEnabled,
+                                enabled = canPlay,
+                                dimmed = uiState.isBotThinking,
+                                onClickLabel = if (canPlay) "Поставить ${uiState.currentPlayer}" else null,
+                                motionEnabled = motionEnabled,
                                 onClick = { onIntent(TicTacToeIntent.CellClicked(index)) }
                             )
                         }
@@ -166,11 +210,24 @@ fun TicTacToeScreen(
             onClick = { onIntent(TicTacToeIntent.NewGameClicked) },
             modifier = Modifier
                 .testTag("new_game_button")
-                .width(200.dp)
+                .widthIn(min = 200.dp)
+                .heightIn(min = 48.dp)
         ) {
             Text(text = "Новая игра")
         }
     }
+}
+
+/** Один элемент счёта: видимый текст и отдельное осмысленное чтение для скринридера. */
+@Composable
+private fun ScoreText(text: String, description: String, tag: String) {
+    Text(
+        text = text,
+        modifier = Modifier
+            .testTag(tag)
+            .semantics { contentDescription = description },
+        style = MaterialTheme.typography.titleLarge
+    )
 }
 
 /**
@@ -201,13 +258,17 @@ private fun SettingsPanel(
                 selected = config.mode == GameMode.PVP,
                 onClick = { onIntent(TicTacToeIntent.ModeSelected(GameMode.PVP)) },
                 label = { Text("PvP") },
-                modifier = Modifier.testTag("mode_pvp")
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("mode_pvp")
             )
             FilterChip(
                 selected = config.mode == GameMode.VS_BOT,
                 onClick = { onIntent(TicTacToeIntent.ModeSelected(GameMode.VS_BOT)) },
                 label = { Text("Против бота") },
-                modifier = Modifier.testTag("mode_vs_bot")
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("mode_vs_bot")
             )
         }
 
@@ -252,13 +313,17 @@ private fun SettingsPanel(
                     selected = config.firstMover == FirstMover.HUMAN,
                     onClick = { onIntent(TicTacToeIntent.FirstMoverSelected(FirstMover.HUMAN)) },
                     label = { Text("Вы") },
-                    modifier = Modifier.testTag("first_human")
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("first_human")
                 )
                 FilterChip(
                     selected = config.firstMover == FirstMover.BOT,
                     onClick = { onIntent(TicTacToeIntent.FirstMoverSelected(FirstMover.BOT)) },
                     label = { Text("Бот") },
-                    modifier = Modifier.testTag("first_bot")
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("first_bot")
                 )
             }
 
@@ -282,12 +347,20 @@ private fun DifficultyChip(
         selected = selected,
         onClick = onSelect,
         label = { Text(label) },
-        modifier = Modifier.testTag(tag)
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .testTag(tag)
     )
 }
 
 /**
  * Одиночная клетка поля. Рисует символ X или O с анимацией появления (alpha + scale, 180 мс).
+ *
+ * Семантика:
+ * - `contentDescription` — «Клетка {n}, пусто|X|O» (точный формат androidTest);
+ * - `stateDescription` — «свободно» / «занято X» / «занято O», у линии победы + «выигрышная клетка»;
+ * - `selected` и `disabled` — состояние линии победы и доступность действия;
+ * - `onClickLabel` — что произойдёт по нажатию («Поставить X»).
  */
 @Composable
 private fun TicTacToeCell(
@@ -296,16 +369,22 @@ private fun TicTacToeCell(
     cell: Cell,
     isWinningCell: Boolean,
     enabled: Boolean = true,
+    dimmed: Boolean = false,
+    onClickLabel: String? = null,
+    motionEnabled: Boolean = true,
     onClick: () -> Unit
 ) {
+    val animationSpec: AnimationSpec<Float> =
+        if (motionEnabled) tween(durationMillis = 180, easing = FastOutSlowInEasing) else snap()
+
     val alpha by animateFloatAsState(
         targetValue = if (cell != EMPTY) 1f else 0f,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        animationSpec = animationSpec,
         label = "cellAlpha"
     )
     val scale by animateFloatAsState(
         targetValue = if (cell != EMPTY) 1f else 0.6f,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        animationSpec = animationSpec,
         label = "cellScale"
     )
 
@@ -316,23 +395,37 @@ private fun TicTacToeCell(
         EMPTY -> Color.Unspecified
     }
     val strokeWidth = with(LocalDensity.current) { 6.dp.toPx() }
-    val cellAlpha = if (enabled) 1f else 0.45f
+    val cellAlpha = if (dimmed) 0.45f else 1f
 
     val description = when (cell) {
         EMPTY -> "пусто"
         X -> "X"
         O -> "O"
     }
+    val stateText = when (cell) {
+        EMPTY -> "свободно"
+        X -> "занято X"
+        O -> "занято O"
+    }
+    val fullStateText = if (isWinningCell) "$stateText, выигрышная клетка" else stateText
 
     Box(
         modifier = modifier
             .aspectRatio(1f)
             .testTag("cell_$index")
             .graphicsLayer { this.alpha = cellAlpha }
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(
+                enabled = enabled,
+                onClickLabel = onClickLabel,
+                role = Role.Button,
+                onClick = onClick
+            )
             .semantics {
                 contentDescription = "Клетка ${index + 1}, $description"
+                stateDescription = fullStateText
                 role = Role.Button
+                if (isWinningCell) selected = true
+                if (!enabled) disabled()
             }
     ) {
         Canvas(

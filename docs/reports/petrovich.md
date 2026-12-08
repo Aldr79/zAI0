@@ -1,21 +1,16 @@
-📋 **Петька (android-dev) — FEAT-03: аналитика, круг 1**
+📋 **Петька (android-dev) — FEAT-03: UI/a11y, круг 1**
 
-Реализовал измерения по `docs/ANALYTICS.md` §5–§7 (этап 2). Поведение игры не менялось: по умолчанию `NoOpGameAnalytics`.
+Этап 3 по навыку `web-design-guidelines`, правила переложены на Compose. Поведение игры и аналитика (no-op) не менялись.
 
 ## Что сделано
 
-- **`analytics/GameAnalytics.kt`** — `fun interface GameAnalytics` + `object NoOpGameAnalytics`.
-- **`analytics/AnalyticsEvent.kt`** — `sealed interface` с 9 событиями и стабильным `name`; payload только enum/`Int`/`Long`/`Boolean`, ни одного `String`-поля.
-- **`TicTacToeViewModel`** — два последних параметра с дефолтами (`analytics`, `analyticsClock`); `session_started` в `init`, `round_started(trigger)`, `move_made` до `applyState`, `round_finished` только на переходе `IN_PROGRESS → терминальный` в `applyState`, `round_abandoned` при `IN_PROGRESS && moveCount > 0`, настройки — только при реальном изменении.
-- **Риск №1 закрыт:** ход бота уведён из `scheduleBotMoveIfNeeded` в тот же `applyState` — второго пути эмиссии нет.
-- **Восстановленный раунд** не получает повторный `round_started`, `duration_ms = null`; `human_result` в PvP — `NOT_APPLICABLE`.
+- **Клетки.** `contentDescription` оставлен символ в символ («Клетка {n}, пусто|X|O»); добавлены `stateDescription` («свободно» / «занято X» / «занято O», у линии победы + «выигрышная клетка»), `selected` для выигрышных клеток, `onClickLabel` («Поставить X»), `disabled()` при ходе бота, на занятой клетке и после финала.
+- **Live-region.** Индикатор хода — `liveRegion = Polite`: смена хода и финал объявляются без перевода фокуса; тексты и теги прежние.
+- **Счёт.** Три отдельных `Text` с прежними `testTag` и текстом, осмысленное чтение («Побед X: 0»); `FlowRow` переносит элементы при `fontScale 2.0`.
+- **Цели.** Чипы в `minimumInteractiveComponentSize()` (32 dp визуально, ≥ 48 dp цель); «Новая игра» — `heightIn(48.dp)`, `widthIn(min = 200.dp)`.
+- **Тема.** `darkTheme = isSystemInDarkTheme()`, `MainActivity` не тронут. На `surface`: `primary`/`tertiary` 6.31:1, сетка на `outline` 4.44:1 вместо `outlineVariant` (1.66:1); в тёмной 10.05 / 10.08 / 5.41.
+- **Reduced motion.** `ValueAnimator.areAnimatorsEnabled()`: анимации на `snap()`, итоговое поле то же.
 
-## Тесты
+## Проверка
 
-`testDebugUnitTest` — 122 / 0: 98 прежних без правок, `AnalyticsViewModelTest` 22, `AnalyticsEventContractTest` 3. `assembleDebug` и `:app:compileDebugAndroidTestKotlin` — успешно.
-
-## Документы
-
-`ARCHITECTURE.md` — пакет, классы, инъекция, карта эмиссии; `STATE.md` → `READY_FOR_QA`.
-
-Кириллица в пути валит test worker — прогон из `C:\zai0-petka`. Этап 3 (UI/a11y) не начат: `ui/**` намеренно не тронут.
+123 / 0 unit-тестов, `assembleDebug` и `compileDebugAndroidTestKotlin` — успешно, `lintDebug` — успешно, a11y-предупреждений нет. Эмулятора нет, `connectedDebugAndroidTest` не прогонялся — за Кузькой.
