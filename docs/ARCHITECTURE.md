@@ -6,6 +6,7 @@
 
 ## 2. Структура пакетов (`com.example.game`)
 - `domain/` — чистая игровая логика и State Machine (без Android/Compose-зависимостей)
+- `analytics/` — контракт продуктовой аналитики `FEAT-03`: события и точка отправки (без Android/сети, зависит только от `domain/`)
 - `presentation/` — ViewModel, UiState, UiIntent
 - `ui/` — Compose-экраны и компоненты
 
@@ -15,7 +16,9 @@
 - `domain/GameEngine.kt` — `GameEngine` с чистыми функциями `makeMove` / `newRound`, фиксированным реестром `WIN_LINES` и публичным `Player.opponent()`.
 - `domain/BotConfig.kt` — `GameMode` (`PVP`/`VS_BOT`), `BotDifficulty` (`EASY`/`MEDIUM`/`HARD`), `FirstMover` (`HUMAN`/`BOT`), `BotConfig` (`humanSymbol`/`botSymbol`). В `GameState` не входит.
 - `domain/BotEngine.kt` — `BotEngine.chooseMove(state, difficulty, random)`; `EASY` — равномерный случайный ход, `MEDIUM` — 25% случайный / иначе оптимальный, `HARD` — полный alpha-beta минимакс с tie-break по наименьшему индексу; `mixSeed(seed, moveCount) = seed*31 + moveCount`, `BOT_THINK_DELAY_MS = 600`.
-- `presentation/TicTacToeViewModel.kt` — `TicTacToeViewModel` (интенты → `GameEngine`/`BotEngine` → `StateFlow<UiState>`, сохранение в `SavedStateHandle`), `TicTacToeUiState`, `TicTacToeIntent`.
+- `presentation/TicTacToeViewModel.kt` — `TicTacToeViewModel` (интенты → `GameEngine`/`BotEngine` → `StateFlow<UiState>`, сохранение в `SavedStateHandle`), `TicTacToeUiState`, `TicTacToeIntent`. Конструктор: `(SavedStateHandle, CoroutineDispatcher = Main.immediate, GameAnalytics = NoOpGameAnalytics, () -> Long = System::currentTimeMillis)`.
+- `analytics/GameAnalytics.kt` — `fun interface GameAnalytics { fun track(event: AnalyticsEvent) }` и `object NoOpGameAnalytics`; реализация не бросает исключений, не блокирует поток, без Android и сети.
+- `analytics/AnalyticsEvent.kt` — `sealed interface AnalyticsEvent` с 9 событиями (`session_started`, `mode_selected`, `difficulty_selected`, `first_mover_selected`, `round_started`, `move_made`, `round_finished`, `round_abandoned`, `new_game_clicked`), стабильное `name` и enums `MoveActor`/`RoundStartTrigger`/`AbandonReason`/`HumanResult`/`RoundPhase`. Payload — только enum/`Int`/`Long`/`Boolean`, ни одного `String`-поля.
 - `ui/TicTacToeScreen.kt` — `TicTacToeScreen`: панель режима/сложности/первого хода, счёт, статус, Canvas-поле 3×3, кнопка «Новая игра», анимации, `testTag`, доступность.
 
 ## 4. Инварианты домена (соблюдаются при реализации)
@@ -62,3 +65,21 @@
 - `game_mode`, `bot_difficulty`, `first_mover` — строки-enum, пишутся только при отличии от дефолта, поэтому в PvP `SavedStateHandle` содержит только `tictactoe_game_state`.
 - `bot_random_seed` — `Long`, создаётся лениво при первом ходе бота в `VS_BOT` и переживает поворот экрана/process death.
 - `isBotThinking` не сохраняется: при восстановлении, если сейчас ход бота, он планируется заново.
+- Состояние аналитики (`roundIndex`, `roundStartedAtMs`, `roundRestored`) в `SavedStateHandle` **не** пишется: это данные наблюдения, а не состояние игры.
+
+## 8. Аналитика `FEAT-03` (`docs/ANALYTICS.md`)
+
+**Точка инъекции.** Два последних параметра конструктора `TicTacToeViewModel` с дефолтами: `analytics: GameAnalytics = NoOpGameAnalytics` и `analyticsClock: () -> Long = System::currentTimeMillis`. `MainActivity` и все прежние вызовы `(handle)` / `(handle, dispatcher)` не меняются — по умолчанию аналитика no-op, поведение игры идентично `FEAT-02`.
+
+**Карта эмиссии.**
+
+| Место | Событие |
+| :--- | :--- |
+| `init` | `session_started` (`isRestored` = в handle уже был `STATE_KEY`); `round_started(INITIAL)` только для холодного старта |
+| `onCellClicked` перед `applyState` | `move_made(actor=HUMAN)` |
+| ход бота перед `applyState` | `move_made(actor=BOT)` — путь бота сведён в тот же `applyState` |
+| `applyState` → `emitRoundFinishedIfNeeded` | `round_finished` только на переходе `IN_PROGRESS → терминальный` |
+| `onNewGameClicked` | `round_abandoned(NEW_GAME)` (если было ≥ 1 хода) → `new_game_clicked` → `round_started(NEW_GAME)` |
+| `onDifficultySelected` / `onFirstMoverSelected` / `onModeSelected` после гейта `EB-08` | `*_selected` → `round_abandoned(reason)` (если было ≥ 1 хода) → `round_started(trigger)` |
+
+**Инварианты.** Exactly-once структурный: `round_finished` не имеет флага «уже отправлено», дубль невозможен по условию перехода. `round_abandoned` — только `IN_PROGRESS && moveCount > 0`. Восстановленный раунд не получает повторный `round_started`, а его `duration_ms = null` (длительность не выдумывается). В `PVP` `human_result = NOT_APPLICABLE`. Рекомпозиция UI событий не порождает: `ui/**` и `MainActivity` не ссылаются на `GameAnalytics`/`AnalyticsEvent` вообще.

@@ -3,14 +3,15 @@
 - **Активная ветка:** `refactor/tictactoe` (от `main` @ `d8d8479`; PR #1 и #3 влиты)
 - **Текущая фича:** `FEAT-03` — инструментирование, продуктовая аналитика
 - **Спецификация:** `docs/ANALYTICS.md`
-- **Протокол QA:** будет создан на этапе QA (`docs/qa/PROTOCOL_analytics.md`)
-- **Текущий статус:** `READY_FOR_DEV`
-- **Следующий агент:** `Петька` (android-dev) — реализация контракта `GameAnalytics` / `AnalyticsEvent` и инъекции в `TicTacToeViewModel`
+- **Протокол QA:** `docs/qa/PROTOCOL_analytics.md` (создаёт Кузька на этапе QA)
+- **Текущий статус:** `READY_FOR_QA`
+- **Следующий агент:** `Кузька` (qa-engineer) — проверка `AC-AL-01…23` по `docs/ANALYTICS.md` §7
 - **Счетчик попыток QA (`QA_ATTEMPT`):** `0 / 3`
-- **Проверяемый коммит:** `d8d8479` (база ветки) + коммит доков аналитики (см. `git log -1 -- docs/ANALYTICS.md`)
-- **Границы этапа реализации:** меняются `app/src/main/java/com/example/game/analytics/**` и `app/src/main/java/com/example/game/presentation/TicTacToeViewModel.kt` + новые тесты. `domain/**`, `ui/**`, `docs/SPEC_core_gameplay.md`, `docs/SPEC_bot_ai.md` не меняются: поведение игры прежнее, это рефакторинг
-- **Регрессия:** 98 текущих unit-тестов обязаны остаться зелёными (аналитика по умолчанию — no-op, новые параметры конструктора с дефолтами, последние в списке)
-- **Известное ограничение окружения:** кириллица в пути рабочей папки валит Gradle test worker (`ClassNotFoundException`); прогон выполнять из ASCII-копии дерева (`C:\qa-r4`, `C:\zai0-asc`) с `GRADLE_USER_HOME=C:\gradle-home`
-- **Открытые не-блокеры (наследие FEAT-02):** B-10 (сид генерируется лениво при первом ходе бота), B-11 (CI не проверяет `feat/*`)
+- **Проверяемый коммит:** см. `git log -1` в `refactor/tictactoe` (этап 2 поверх доков аналитики `54e0099`)
+- **Что реализовано:** пакет `com.example.game.analytics` (`GameAnalytics`, `NoOpGameAnalytics`, `AnalyticsEvent` — 9 событий), инъекция в `TicTacToeViewModel` двумя последними параметрами с дефолтами, ход бота сведён в единый `applyState`, `round_finished` рождается только на переходе `IN_PROGRESS → терминальный`
+- **Тесты:** 122 unit-теста — 98 прежних без правок + `AnalyticsViewModelTest` (22) + `AnalyticsEventContractTest` (3). Зелёные, 0 падений
+- **Границы этапа 3 (QA):** поведение игры не меняется, аналитика по умолчанию no-op; `app/src/main/java/com/example/game/ui/**`, `domain/**`, `docs/SPEC_*.md`, `docs/GDD.md` не трогаются
 - **Общая ветка конвейера:** `refactor/tictactoe` — все три этапа (аналитика → разработка → QA) идут в один PR, PR собирает TL после QA
-- **Обновлено:** 2026-12-08, Федька (game-analyst), этап 1 рефакторинга `FEAT-03`
+- **Известное ограничение окружения:** кириллица в пути рабочей папки валит Gradle test worker (`ClassNotFoundException`); прогон выполнен из ASCII-копии дерева (`C:\zai0-petka`) с `GRADLE_USER_HOME=C:\gradle-home`
+- **Открытые не-блокеры (наследие FEAT-02):** B-10 (сид генерируется лениво при первом ходе бота), B-11 (CI не проверяет `feat/*`)
+- **Обновлено:** 2026-12-08, Петька (android-dev), этап 2 рефакторинга `FEAT-03`
