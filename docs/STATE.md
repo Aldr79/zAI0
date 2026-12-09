@@ -1,22 +1,29 @@
 # Текущее состояние разработки (Handoff State)
 
-- **Активная ветка:** `refactor/tictactoe` (от `main` @ `d8d8479`; PR #1 и #3 влиты)
-- **Текущая фича:** `FEAT-03` — инструментирование, продуктовая аналитика + UI/a11y-рефакторинг
-- **Спецификация:** `docs/ANALYTICS.md`
-- **Протокол QA:** `docs/qa/PROTOCOL_analytics.md` (создан на этапе QA, попытка 1)
-- **Текущий статус:** `READY_FOR_MERGE`
-- **Следующий агент:** `TL` — собрать PR из `refactor/tictactoe`; QA этапа 4 завершён
-- **Счетчик попыток QA (`QA_ATTEMPT`):** `1 / 3`
-- **Проверяемый коммит:** `0945c4a` (`37358d2..0945c4a` — UI/a11y этапа 3; аналитика этапа 2 — `9a8df90`/`37358d2`)
-- **Что реализовано (этап 2):** пакет `com.example.game.analytics`, инъекция в `TicTacToeViewModel`, ход бота сведён в единый `applyState`, `round_finished` только на переходе `IN_PROGRESS → терминальный`
-- **Что реализовано (этап 3):** семантика клеток (`stateDescription`, `selected` для линии победы, `onClickLabel`, `disabled`), `liveRegion` на индикаторе хода, осмысленное чтение счёта + `FlowRow` под `fontScale 2.0`, цели ≥ 48 dp у чипов и «Новой игры», тёмная тема по системе, reduced motion через `ValueAnimator.areAnimatorsEnabled()`, сетка на `outline` (контраст ≥ 4.4:1)
-- **Тесты:** 128 unit-тестов — 123 прежних без правок + `ThemeContrastTest` (2, WCAG-контраст схем) + `AnalyticsEventOrderQaTest` (3, порядок `move_made → round_finished` и первое событие сессии). Зелёные, 0 падений
-- **E2E-наборы (новые, этап 4):** `PvpGameFlowE2eTest` (7), `VsBotGameFlowE2eTest` (3), `AccessibilityContractE2eTest` (9) в `app/src/androidTest/java/com/example/game/`; существующий `TicTacToeScreenTest.kt` не изменён
-- **Сборка и lint:** `assembleDebug` и `:app:compileDebugAndroidTestKotlin` — успешно; `:app:lintDebug` — BUILD SUCCESSFUL, a11y-предупреждений нет (остаются только `GradleDependency`/`UseTomlInstead`/`UnusedResources`)
-- **E2E не исполнен:** эмулятора и AVD в окружении нет (`adb devices` пуст, system-images не установлены) — наборы компилируются; исполнение за CI: `.\gradlew.bat connectedDebugAndroidTest`
-- **Границы этапа 4 (QA):** поведение игры не менялось, аналитика по умолчанию no-op; production-код и существующие тесты не тронуты — добавлены только новые тест-файлы; `presentation/**`, `analytics/**`, `domain/**`, `MainActivity.kt`, `docs/SPEC_*.md`, `docs/GDD.md` не трогались
-- **Результат QA (попытка 1):** `READY_FOR_MERGE` — функциональных дефектов нет; `AC-AL-01…23` покрыты (AC-AL-23 частично), матрица AC→тест в `docs/qa/PROTOCOL_analytics.md`. Замечания: nit — в `docs/ARCHITECTURE.md` §9 контраст `primary` указан 6.31:1 вместо фактических 6.02:1 (порог проходит); дубль `contentDescription`/`stateDescription` — на проверку устройства
-- **Общая ветка конвейера:** `refactor/tictactoe` — все этапы идут в один PR, PR собирает TL после QA
-- **Известное ограничение окружения:** кириллица в пути рабочей папки валит Gradle test worker (`ClassNotFoundException`); прогон QA выполнен из ASCII-копии дерева (`C:\qa-r4`) с `GRADLE_USER_HOME=C:\gradle-home`
-- **Открытые не-блокеры (наследие FEAT-02):** B-10 (сид генерируется лениво при первом ходе бота), B-11 (CI не проверяет `feat/*`)
-- **Обновлено:** 2026-12-09, Кузька (qa-engineer), этап 4 рефакторинга `FEAT-03`
+- **Активная ветка:** `feat/ui-ux-polish` (от `main` @ `73821a2`; PR #4 влит)
+- **Текущая фича:** `FEAT-04` — UI/UX-редизайн экрана (функциональность не меняется)
+- **Спецификация:** `docs/UI_UX_SPEC.md` (новая, готова к механической реализации)
+- **Статус:** `READY_FOR_DEV`
+- **Следующий агент:** Петька — реализация спеки в `app/src/**` (этап 2)
+- **Счетчик попыток QA (`QA_ATTEMPT`):** `0 / 3`
+- **База этапа:** `73821a2` (`main`, PR #4); этап 1 — только `docs/**`
+- **Общая ветка конвейера:** `feat/ui-ux-polish` — все три этапа идут в один PR, PR собирает TL после QA
+
+- **Что сделано (этап 1, аналитика и UI/UX-дизайн):**
+  - направление **«Мягкий стол»** (тёплая бумага + карточка поля + индиговый X / розовый O, один золотой акцент);
+  - токены светлой и тёмной схем в hex с расчётным контрастом WCAG (X 6.93:1 / 9.28:1, O 6.13:1 / 9.06:1, сетка 4.56:1 / 5.03:1);
+  - типографика на системном шрифте (display/title/body/label) и поведение счёта и hero при `fontScale 2.0`;
+  - композиция с точными отступами (12/16/8/12/12/12, шкала 4/8/12/16/24), edge-to-edge через `safeDrawing`, одна рука;
+  - параметры компонентов: карточка поля, клетка (press/hover, 180 мс), линия победы (7 dp, 300 мс), приглушение проигравших (0.35), пилюли счёта, hero-баннер, карточка настроек с чипами и галочкой, CTA;
+  - матрица состояний (10 сценариев), движение ≤ 300 мс и reduced motion через `ValueAnimator.areAnimatorsEnabled()`;
+  - a11y-контракт FEAT-03 сохранён; чек-лист «элемент → файл/композабл → значения»; список не-целей.
+
+- **Ключевые решения, продиктованные контрактом тестов (подробно — §4.1 и §11 спеки):**
+  - CTA «Новая игра» стоит сразу после поля, до панели настроек, и остаётся внутри `verticalScroll` (иначе `new_game_button.assertIsDisplayed()` и `performScrollTo()` падают);
+  - внутри карточки настроек группа «Режим» — последняя, «Сложность»/«Первый ход» раскрываются над ней (иначе `difficulty_selector.assertIsDisplayed()` после клика по `mode_vs_bot` не выполняется);
+  - никаких `CircularProgressIndicator`/бесконечных анимаций — иначе `waitForIdle` в Compose-тестах не завершается; «бот думает» — статичные три точки + приглушённое поле;
+  - имена `Purple40/Purple80/Pink40/Pink80/PurpleGrey40/PurpleGrey80` сохраняются с новыми значениями, `surface` не переопределяется — `ThemeContrastTest` остаётся валидным.
+
+- **Тесты:** production-код и тесты на этом этапе не менялись — 128 unit + 19 androidTest остаются как есть; риски и обходы перечислены в `docs/UI_UX_SPEC.md` §11.
+- **Границы этапа 1:** изменены только `docs/UI_UX_SPEC.md`, `docs/GDD.md`, `docs/STATE.md`, `docs/reports/semyonich.md`; `app/src/**`, `docs/ARCHITECTURE.md`, `docs/SPEC_*.md`, `docs/ANALYTICS.md` не тронуты.
+- **Обновлено:** 2026-12-09, Федька (game-analyst), этап 1 `FEAT-04`
