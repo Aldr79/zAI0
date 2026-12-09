@@ -12,6 +12,7 @@
 | :--- | :--- | :--- | :--- |
 | `FEAT-01` | Базовое игровое поле 3x3 (PvP на одном экране) | `docs/SPEC_core_gameplay.md` | `[Approved]` |
 | `FEAT-02` | ИИ-соперник (3 уровня сложности) | `docs/SPEC_bot_ai.md` | `[Ready for Dev]` |
+| `FEAT-03` | Инструментирование: продуктовая аналитика (события, KPI, воронка) | `docs/ANALYTICS.md` | `[Ready for Dev]` |
 
 ## 3. Правила `FEAT-01` (Core Gameplay 3×3)
 

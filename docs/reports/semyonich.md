@@ -1,14 +1,14 @@
-📋 **Федька (Аналитик) — FEAT-02: ИИ-соперник (3 уровня)**
+📋 **Федька (Аналитик) — FEAT-03: продуктовая аналитика**
 
-Я аналитик Федька, сделал ТЗ `docs/SPEC_bot_ai.md` на режим «Против бота»: лёгкий/средний/сложный, выбор первого хода, индикатор «Бот думает…».
+Спроектировал измерение игры, которую раньше не наблюдали: `docs/ANALYTICS.md`.
 
-Что заложил:
-- алгоритмы: `EASY` — равномерный случайный ход; `MEDIUM` — минимакс с вероятностью ошибки 25%, иначе оптимально; `HARD` — полный минимакс с детерминированным tie-break по индексу, всегда берёт победу, блокирует угрозу и не проигрывает;
-- детерминизм через сид: `Random(mix(seed, moveCount))`, сид лежит в `SavedStateHandle` — последовательность воспроизводится после поворота и process death;
-- задержку 600 мс и токен поколения, чтобы «протухший» ход не появился после «Новой игры» или смены настроек;
-- интеграцию без ломки `FEAT-01`: `GameState`/`GameEngine` не меняются, бот ходит через тот же `makeMove`, добавлены только `GameMode`/`BotDifficulty`/`FirstMover`/`BotConfig` и `BotEngine`;
-- гейтинг кликов: в VS_BOT человек не может сходить за бота (иначе `makeMove` поставил бы чужой символ);
-- 25 AC `AC-B01…AC-B25` и 13 edge-кейсов, включая регрессию PvP;
-- `testTag` селекторов: `mode_pvp`/`mode_vs_bot`, `difficulty_easy|medium|hard`, `first_human|first_bot`, `human_symbol_label`, `bot_thinking_indicator`.
+Что внутри:
+- 8 вопросов и 12 KPI с формулами: активация ≥ 80 %, первый ход за ≤ 10 с, 2.5+ раунда за сессию, завершаемость раунда ≥ 85 %, реванш после поражения ≥ 50 %.
+- win rate по сложности как контроль качества бота: на `HARD` побед человека быть не должно, `EASY` 55–70 %, `MEDIUM` 30–50 %; ненулевой `HARD` — сигнал регрессии `BotEngine`.
+- воронка из 5 шагов, 9 событий: `session_started`, `mode_selected`, `difficulty_selected`, `first_mover_selected`, `round_started`, `move_made` (HUMAN/BOT раздельно), `round_finished`, `round_abandoned`, `new_game_clicked` — только реальные изменения.
+- контракт под текущий код: `fun interface GameAnalytics` + `sealed interface AnalyticsEvent`, no-op по умолчанию, два параметра конструктора `TicTacToeViewModel` с дефолтами — 98 тестов не трогаем, `domain`/`ui` не меняются.
+- 23 AC `AC-AL-01…23`: exactly-once, `duration_ms = null` для восстановленного раунда, запрет `String`-полей (никакого PII).
 
-Отдельно Петьке: X всегда первый, поэтому «первым ходит бот» = бот играет за X, человек за O. Ветка — `feat/FEAT-02-bot-ai`, STATE → `READY_FOR_DEV`.
+Риски Петьке: ход бота в `scheduleBotMoveIfNeeded` пишет `_uiState` напрямую — свести в `applyState`, иначе два пути эмиссии; нужен флаг «восстановлено», чтобы не эмитить `round_started` после process death; abandonment при смерти процесса неизмерим — осознанный недосчёт.
+
+Ветка — `refactor/tictactoe`, STATE → `READY_FOR_DEV`.

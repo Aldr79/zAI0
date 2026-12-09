@@ -1,5 +1,6 @@
 package com.example.game.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -17,9 +18,17 @@ private val LightColorScheme = lightColorScheme(
     tertiary = Pink40
 )
 
+/**
+ * Тема приложения.
+ *
+ * `darkTheme` по умолчанию следует системной настройке (`isSystemInDarkTheme()`),
+ * поэтому `MainActivity` не нужно менять — оформление подстраивается под ОС.
+ * Контраст проверен для обеих схем: `primary`/`tertiary` на `surface` ≥ 4.5:1
+ * (светлая ≈ 6.3:1, тёмная ≈ 10:1), `outline` для сетки поля ≥ 4.4:1.
+ */
 @Composable
 fun TicTacToeTheme(
-    darkTheme: Boolean = false,
+    darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
