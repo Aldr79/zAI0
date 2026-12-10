@@ -9,9 +9,9 @@ import androidx.compose.runtime.Composable
 /**
  * Схема FEAT-04 «Мягкий стол» (`docs/UI_UX_SPEC.md` §2.1).
  *
- * `surface` намеренно **не** переопределяется: значения спеки (`#FFFBFE` / `#1C1B1F`)
- * совпадают с дефолтами Material 3, а `ThemeContrastTest` собирает схему только из
- * `primary`/`secondary`/`tertiary` и меряет символы на дефолтной поверхности.
+ * `surface` намеренно **не** переопределяется: его дефолты в Material 3 1.3.0
+ * (`#FEF7FF` / `#1C1B1F`) и есть фон, на котором меряются символы, а `ThemeContrastTest`
+ * собирает схему только из `primary`/`secondary`/`tertiary` и берёт поверхность по умолчанию.
  */
 private val LightColorScheme = lightColorScheme(
     primary = Purple40,

@@ -67,7 +67,7 @@
 | :--- | :--- | :--- |
 | `background` | `#F4EEE6` | фон экрана (тёплая бумага) |
 | `onBackground` | `#1C1917` | текст на фоне |
-| `surface` | `#FFFBFE` | карточка поля, пилюли счёта, карточка настроек, hero-баннер |
+| `surface` | `#FEF7FF` | карточка поля, пилюли счёта, карточка настроек, hero-баннер (дефолт M3 1.3.0; схема его не переопределяет) |
 | `onSurface` | `#1C1917` | основной текст, счёт, «Ход: X» |
 | `surfaceVariant` | `#F0E9E0` | нейтральный контейнер: «Бот думает…», «Ничья!» |
 | `onSurfaceVariant` | `#5A544D` | подписи групп, «Ничьи: n», второстепенный текст |
@@ -96,7 +96,7 @@
 | `background` | `#121110` | фон экрана |
 | `onBackground` | `#F5F2EE` | текст на фоне |
 | `surface` | `#1C1B1F` | карточки, пилюли, hero-баннер |
-| `onSurface` | `#F1EDE9` | основной текст |
+| `onSurface` | `#F5F2EE` | основной текст |
 | `surfaceVariant` | `#2B2724` | нейтральный контейнер |
 | `onSurfaceVariant` | `#CBC5BD` | подписи, «Ничьи: n» |
 | `outline` | `#918A82` | сетка, обводки |
@@ -120,28 +120,30 @@
 ### 2.3 Контраст (WCAG 2.1, расчёт по относительной яркости)
 
 Символы рисуются **на `surface`** (фон карточки поля), поэтому порог для X/O и сетки
-считается к `surface`.
+считается к `surface`. Пары посчитаны по **фактическим** значениям схем: светлый
+`surface` — `#FEF7FF` (дефолт Material 3 1.3.0), тёмный — `#1C1B1F`; `surface` в
+`Theme.kt` не переопределяется. Числа проверяет `ProductionPaletteContrastTest`.
 
 | Пара | Светлая | Тёмная | Порог |
 | :--- | ---: | ---: | :--- |
-| `primary` (X) на `surface` | **6.93:1** | **9.28:1** | ≥ 4.5 |
-| `tertiary` (O) на `surface` | **6.13:1** | **9.06:1** | ≥ 4.5 |
-| `secondary` на `surface` | **4.80:1** | **11.88:1** | ≥ 4.5 |
-| `outline` (сетка) на `surface` | **4.56:1** | **5.03:1** | ≥ 3.0 |
+| `primary` (X) на `surface` | **6.75:1** | **9.28:1** | ≥ 4.5 |
+| `tertiary` (O) на `surface` | **5.97:1** | **9.06:1** | ≥ 4.5 |
+| `secondary` на `surface` | **4.68:1** | **11.88:1** | ≥ 4.5 |
+| `outline` (сетка) на `surface` | **4.44:1** | **5.03:1** | ≥ 3.0 |
 | `outline` на `background` | **4.06:1** | **5.53:1** | ≥ 3.0 |
-| `onSurface` на `surface` | **17.06:1** | **14.71:1** | ≥ 4.5 |
-| `onSurfaceVariant` на `surface` | **7.29:1** | **10.00:1** | ≥ 4.5 |
+| `onSurface` на `surface` | **16.62:1** | **15.35:1** | ≥ 4.5 |
+| `onSurfaceVariant` на `surface` | **7.10:1** | **10.00:1** | ≥ 4.5 |
 | `onSurfaceVariant` на `surfaceVariant` | **6.21:1** | **8.64:1** | ≥ 4.5 |
-| `onSurface` на `background` | **15.17:1** | **16.19:1** | ≥ 4.5 |
+| `onSurface` на `background` | **15.17:1** | **16.90:1** | ≥ 4.5 |
 | `onPrimary` / `primary` | **7.10:1** | **8.25:1** | ≥ 4.5 |
 | `onPrimaryContainer` / `primaryContainer` | **9.23:1** | **9.23:1** | ≥ 4.5 |
 | `onTertiary` / `tertiary` | **6.29:1** | **8.27:1** | ≥ 4.5 |
 | `onTertiaryContainer` / `tertiaryContainer` | **7.97:1** | **7.97:1** | ≥ 4.5 |
 | `onSecondary` / `secondary` | **4.92:1** | **10.11:1** | ≥ 4.5 |
 | `onSecondaryContainer` / `secondaryContainer` | **8.15:1** | **8.15:1** | ≥ 4.5 |
-| `error` на `surface` | **6.38:1** | **10.03:1** | ≥ 4.5 |
+| `error` на `surface` | **6.21:1** | **10.03:1** | ≥ 4.5 |
 | `onErrorContainer` / `errorContainer` | **12.77:1** | **7.17:1** | ≥ 4.5 |
-| `outlineVariant` на `surface` (декор) | 1.49:1 | 1.78:1 | не нормируется |
+| `outlineVariant` на `surface` (декор) | 1.45:1 | 1.78:1 | не нормируется |
 
 `outlineVariant` используется **только** как декоративная рамка карточки/разделитель:
 никакая информация им не кодируется, поэтому порог 3:1 к нему не применяется.
@@ -280,8 +282,15 @@
 - `Row`, `heightIn(min = 40.dp)`, `verticalAlignment = CenterVertically`, `spacedBy(8.dp)`.
 - Марка: `Canvas` 28×28 dp, **декоративная**, `contentDescription` отсутствует,
   `Modifier.clearAndSetSemantics {}`. Рисуется: X — две линии толщиной 2.5 dp,
-  `StrokeCap.Round`, цвет `primary`, в левой половине; O — кольцо радиусом 7 dp,
-  `Stroke(2.5.dp)`, цвет `tertiary`, в правой половине; небольшой наклон X не нужен.
+  `StrokeCap.Round`, цвет `primary`, в левой половине; O — кольцо, `Stroke(2.5.dp)`,
+  цвет `tertiary`, в правой половине; небольшой наклон X не нужен.
+- Геометрия глифов выводится из бокса, а не задаётся фиксированным радиусом:
+  `arm = halfWidth / 2 − inset` при `inset = 1.5 dp` → размах X ≈ 11 dp по диагонали
+  (`±5.5 dp` от центра половины), радиус осевой линии кольца O —
+  `halfWidth / 2 − inset − stroke / 2 = 4.25 dp`, то есть внешний диаметр тоже `11 dp`.
+  Глифы равны по площади и симметричны в своих половинах; буквальный «радиус 7 dp»
+  не используется — с ним O выходит примерно на 50 % крупнее X и упирается в границу
+  бокса.
 - Wordmark: `Text("Крестики-нолики")`, `titleMedium`, `onSurface`, без `maxLines`.
 
 ### 5.2 ScoreRow
@@ -510,7 +519,7 @@ Modifier
 
 | Элемент | Файл / композабл | Точные значения |
 | :--- | :--- | :--- |
-| Палитра, обе схемы | `ui/theme/Color.kt`, `Theme.kt` | раздел 2; `surface` оставить `#FFFBFE` / `#1C1B1F` (см. 11.3) |
+| Палитра, обе схемы | `ui/theme/Color.kt`, `Theme.kt` | раздел 2; `surface` оставить дефолтным M3 1.3.0 — `#FEF7FF` / `#1C1B1F` (см. 11.3) |
 | Шкала шрифтов | `ui/theme/Typography.kt` | раздел 3.1, `FontFamily.SansSerif` |
 | Корень + insets + скролл | `TicTacToeScreen` | `fillMaxSize`, `background(background)`, `windowInsetsPadding(safeDrawing)`, `verticalScroll`, `padding(h = 16.dp)`, `padding(top = 12.dp, bottom = 8.dp)` |
 | BrandHeader (новый private composable) | `TicTacToeScreen.kt` | 5.1 |
@@ -580,10 +589,10 @@ SettingsCard/SettingsGroup, SettingsChip, глифов X/O/точек/«=» в `
    - сохранить имена констант и присвоить им **фактические** значения:
      `Purple40 = #6D28D9`, `Purple80 = #C4B5FD`, `Pink40 = #BE123C`, `Pink80 = #FDA4AF`,
      `PurpleGrey40 = #A16207`, `PurpleGrey80 = #FCD34D`;
-   - **не переопределять `surface`** в схемах (`#FFFBFE` / `#1C1B1F`) — тест меряет
-     символы именно на нём;
+   - **не переопределять `surface`** в схемах (фактические дефолты M3 1.3.0 —
+     `#FEF7FF` / `#1C1B1F`) — тест меряет символы именно на нём;
    - `outline` тест не видит (берёт дефолт), поэтому его production-значения
-     `#7A736B` / `#918A82` проверены вручную: 4.56:1 и 5.03:1 (раздел 2.3).
+     `#7A736B` / `#918A82` проверены вручную: 4.44:1 и 5.03:1 (раздел 2.3).
 4. **Счёт** — три отдельных `Text` без merged-родителя; пилюля не clickable и не
    `mergeDescendants`; `FlowRow` сохраняет перенос на `fontScale 2.0`.
 5. **Бесконечные анимации запрещены** (спиннеры) — иначе `waitForIdle` в
