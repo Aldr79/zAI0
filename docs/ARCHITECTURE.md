@@ -97,7 +97,7 @@
 
 **Цели нажатия.** Чипы режима/сложности/первого хода обёрнуты в `minimumInteractiveComponentSize()` (визуально 32 dp, фактическая цель ≥ 48 dp). «Новая игра» — `fillMaxWidth()` + `heightIn(min = 52.dp)` (без жёсткой ширины, кнопка растёт с текстом при `fontScale 2.0`). Клетки — треть ширины поля, всегда ≥ 48 dp; кликабельная область совпадает с видимой.
 
-**Тема и контраст.** `TicTacToeTheme(darkTheme = isSystemInDarkTheme())` — тёмная тема следует системе без правок `MainActivity`. Контраст на `surface` (`#FFFBFE` / `#1C1B1F`, `surface` не переопределяется): `primary` (X) 6.93:1 / 9.28:1, `tertiary` (O) 6.13:1 / 9.06:1 (порог 4.5:1), сетка — `outline` 4.56:1 / 5.03:1 (порог 3:1), `onSurfaceVariant` на `surfaceVariant` 6.21:1 / 8.64:1. Полная таблица пар — `docs/UI_UX_SPEC.md` §2.3.
+**Тема и контраст.** `TicTacToeTheme(darkTheme = isSystemInDarkTheme())` — тёмная тема следует системе без правок `MainActivity`. Контраст на фактическом `surface` (светлая `#FEF7FF` — дефолт Material 3 1.3.0, тёмная `#1C1B1F`; `surface` не переопределяется): `primary` (X) 6.75:1 / 9.28:1, `tertiary` (O) 5.97:1 / 9.06:1 (порог 4.5:1), сетка — `outline` 4.44:1 / 5.03:1 (порог 3:1), `onSurfaceVariant` на `surfaceVariant` 6.21:1 / 8.64:1. Спека §2.1 называет светлую поверхность `#FFFBFE` (дефолт M3 1.1): фактические значения и пары проверяет `ProductionPaletteContrastTest` (FEAT-04 QA). Полная таблица пар — `docs/UI_UX_SPEC.md` §2.3.
 
 **Reduced motion.** `ValueAnimator.areAnimatorsEnabled()` (API 26+, `minSdk 26`): при выключенных системных анимациях линия победы (300 мс) и появление символа (180 мс) используют `snap()`, итоговое состояние поля не меняется.
 
@@ -121,7 +121,7 @@
 
 **`TicTacToeDimens`** (private object в конце файла) — все размеры §4.2/§5 (отступы экрана и групп, радиусы, тени, толщины, длительности 180/200/300 мс, альфы 0.45/0.35). Новых значений мимо него экран не вводит.
 
-**Токены.** Палитра §2: `background` `#F4EEE6` / `#121110`, `surface` — дефолты M3 (`#FFFBFE` / `#1C1B1F`, не переопределяется), `surfaceVariant` `#F0E9E0` / `#2B2724`, `outline` `#7A736B` / `#918A82`; X — `primary` `#6D28D9` / `#C4B5FD`, O — `tertiary` `#BE123C` / `#FDA4AF`, золото выбора — `secondaryContainer` `#FEF3C7` / `#78350F`. Типографика §3: `headlineSmall` 24/32 SemiBold (hero), `titleLarge` 22/28 Bold (счёт), `titleMedium` 18/24 SemiBold (wordmark, CTA), `labelMedium` 12/16 (подписи групп), `labelLarge` 14/20 (чипы).
+**Токены.** Палитра §2: `background` `#F4EEE6` / `#121110`, `surface` — дефолты M3 (`#FEF7FF` / `#1C1B1F`, не переопределяется), `surfaceVariant` `#F0E9E0` / `#2B2724`, `outline` `#7A736B` / `#918A82`; X — `primary` `#6D28D9` / `#C4B5FD`, O — `tertiary` `#BE123C` / `#FDA4AF`, золото выбора — `secondaryContainer` `#FEF3C7` / `#78350F`. Типографика §3: `headlineSmall` 24/32 SemiBold (hero), `titleLarge` 22/28 Bold (счёт), `titleMedium` 18/24 SemiBold (wordmark, CTA), `labelMedium` 12/16 (подписи групп), `labelLarge` 14/20 (чипы).
 
 **Инвариант «не только цветом».** X и O различаются формой (штрихи/кольцо); ход и победа дублируются текстом состояния, глифом баннера и `selected`; выбранный чип — заливка + рамка + галочка + вес шрифта.
 
